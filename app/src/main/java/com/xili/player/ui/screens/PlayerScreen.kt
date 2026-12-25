@@ -88,9 +88,10 @@ fun PlayerScreen(
 
     Box(
         Modifier.fillMaxSize().background(Color.Black).onKeyEvent { ev ->
-            if (ev.action != KeyEvent.ACTION_DOWN) return@onKeyEvent false
+            val nativeEvent = ev.nativeKeyEvent
+            if (nativeEvent.action != KeyEvent.ACTION_DOWN) return@onKeyEvent false
             showCtl = true
-            when (ev.keyCode) {
+            when (nativeEvent.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> { player.seekBack(); true }
                 KeyEvent.KEYCODE_DPAD_RIGHT -> { player.seekForward(); true }
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {

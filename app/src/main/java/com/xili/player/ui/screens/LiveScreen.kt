@@ -98,8 +98,9 @@ fun LiveScreen(state: AppState, startGroup: Int, startChannel: Int) {
 
     Box(
         Modifier.fillMaxSize().background(Color.Black).onKeyEvent { ev ->
-            if (ev.action != KeyEvent.ACTION_DOWN) return@onKeyEvent false
-            when (ev.keyCode) {
+            val nativeEvent = ev.nativeKeyEvent
+            if (nativeEvent.action != KeyEvent.ACTION_DOWN) return@onKeyEvent false
+            when (nativeEvent.keyCode) {
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP ->
                     if (!showList) { jump(ci + 1); true } else false
                 KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN ->
@@ -107,7 +108,7 @@ fun LiveScreen(state: AppState, startGroup: Int, startChannel: Int) {
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
                 KeyEvent.KEYCODE_MENU -> { showList = !showList; true }
                 else -> {
-                    val d = digitOf(ev.keyCode)
+                    val d = digitOf(nativeEvent.keyCode)
                     if (d >= 0 && !showList) {
                         numBuf = (numBuf + d).take(3)
                         if (numBuf.length >= 3) { jump(numBuf.toInt() - 1); numBuf = "" }
