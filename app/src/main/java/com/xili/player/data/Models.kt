@@ -186,8 +186,8 @@ object ConfigParser {
             val l = line.trim()
             when {
                 l.startsWith("#EXTINF") -> {
-                    logo = Regex("tvg-logo=\\"([^\\"]*)\\"").find(l)?.groupValues?.get(1) ?: ""
-                    group = Regex("group-title=\\"([^\\"]*)\\"").find(l)?.groupValues?.get(1) ?: "默认分组"
+                    logo = l.substringAfter("tvg-logo=\"", "").substringBefore("\"")
+                    group = l.substringAfter("group-title=\"", "默认分组").substringBefore("\"")
                     name = l.substringAfterLast(",").trim()
                 }
                 l.isNotEmpty() && !l.startsWith("#") -> {
