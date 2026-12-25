@@ -22,6 +22,14 @@ jobs:
         with:
           gradle-version: 8.7
 
+      - name: Install SDK components
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKM" ]; then
+            yes | "$SDKM" --licenses > /dev/null || true
+            "$SDKM" "platforms;android-34" "build-tools;34.0.0"
+          fi
+
       - name: Build Debug APK
         run: |
           set +e
@@ -29,11 +37,19 @@ jobs:
           code=$?
           if [ $code -ne 0 ]; then
             {
-              echo "## 构建失败日志（最后 120 行）"
+              echo "## 构建失败日志（最后 150 行）"
               echo '```'
-              tail -n 120 build-log.txt
+              tail -n 150 build-log.txt
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            git config user.name "xili-bot"
+            git config user.email "bot@xili.local"
+            git checkout -B build-logs
+            mkdir -p logs
+            cp build-log.txt logs/latest.txt
+            git add logs/latest.txt
+            git commit -m "build failure log" || true
+            git push -f origin build-logs || true
             exit $code
           fi
 
