@@ -45,9 +45,17 @@ fun SettingsScreen(state: AppState, onSaved: () -> Unit) {
     val liveFocus = remember { FocusRequester() }
     var vodUrl by remember { mutableStateOf(Settings.vodConfigUrl(context)) }
     var liveUrl by remember { mutableStateOf(Settings.liveUrl(context)) }
+    var savedHint by remember { mutableStateOf("") }
+
+    fun persist() {
+        Settings.saveVodConfigUrl(context, vodUrl.trim())
+        Settings.saveLiveUrl(context, liveUrl.trim())
+        onSaved()
+    }
 
     BackHandler {
         keyboard?.hide()
+        persist()
         state.back()
     }
     LaunchedEffect(Unit) { vodFocus.requestFocus() }
@@ -55,14 +63,26 @@ fun SettingsScreen(state: AppState, onSaved: () -> Unit) {
     Row(Modifier.fillMaxSize().padding(32.dp)) {
         Column(Modifier.weight(1f)) {
             BrandLogo()
-            Spacer(Modifier.height(22.dp))
-            Text("播放配置", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(20.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("播放配置", color = TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                PrimaryButton("保存配置") {
+                    keyboard?.hide()
+                    persist()
+                    savedHint = "配置已保存，可以直接返回点播"
+                }
+            }
             Spacer(Modifier.height(6.dp))
             Text(
-                "选中地址框后按遥控器确认键，即可使用电视系统输入法。",
+                "选中地址框后按确认键输入；完成或返回时都会自动保存。",
                 color = TextSecondary, fontSize = 14.sp
             )
-            Spacer(Modifier.height(22.dp))
+            if (savedHint.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text("✓ $savedHint", color = XiliGreenLight, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(18.dp))
             UrlInputField(
                 label = "点播配置地址（TVBox JSON）",
                 value = vodUrl,
@@ -70,13 +90,21 @@ fun SettingsScreen(state: AppState, onSaved: () -> Unit) {
                 placeholder = "请输入或粘贴点播配置地址",
                 focusRequester = vodFocus,
                 imeAction = ImeAction.Next,
-                onNext = { liveFocus.requestFocus() },
+                onNext = {
+                    persist()
+                    savedHint = "点播地址已自动保存"
+                    liveFocus.requestFocus()
+                },
             )
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TvChip("清空点播地址", selected = false) { vodUrl = "" }
+                TvChip("清空点播地址", selected = false) {
+                    vodUrl = ""
+                    persist()
+                    savedHint = "点播地址已清空并保存"
+                }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             UrlInputField(
                 label = "直播源地址（M3U / TXT，可留空）",
                 value = liveUrl,
@@ -84,18 +112,24 @@ fun SettingsScreen(state: AppState, onSaved: () -> Unit) {
                 placeholder = "请输入或粘贴直播源地址",
                 focusRequester = liveFocus,
                 imeAction = ImeAction.Done,
-                onDone = { keyboard?.hide() },
+                onDone = {
+                    keyboard?.hide()
+                    persist()
+                    savedHint = "配置已自动保存，可以直接返回点播"
+                },
             )
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TvChip("清空直播地址", selected = false) { liveUrl = "" }
+                TvChip("清空直播地址", selected = false) {
+                    liveUrl = ""
+                    persist()
+                    savedHint = "直播地址已清空并保存"
+                }
             }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(20.dp))
             PrimaryButton("保存并返回") {
                 keyboard?.hide()
-                Settings.saveVodConfigUrl(context, vodUrl.trim())
-                Settings.saveLiveUrl(context, liveUrl.trim())
-                onSaved()
+                persist()
                 state.back()
             }
         }
@@ -112,8 +146,8 @@ fun SettingsScreen(state: AppState, onSaved: () -> Unit) {
             Text("确认键 / OK", color = XiliGreenLight, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Text("唤起电视系统输入法；可粘贴完整地址", color = TextSecondary, fontSize = 13.sp, lineHeight = 20.sp)
             Spacer(Modifier.height(12.dp))
-            Text("输入法完成键", color = XiliGreenLight, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text("关闭输入法，再移动焦点保存配置", color = TextSecondary, fontSize = 13.sp, lineHeight = 20.sp)
+            Text("自动保存", color = XiliGreenLight, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("输入法完成、点保存按钮或返回点播，都会保存地址", color = TextSecondary, fontSize = 13.sp, lineHeight = 20.sp)
             Spacer(Modifier.height(16.dp))
             Text(
                 "点播兼容 TVBox 配置；直播支持 M3U 和 TXT（#genre#）格式。",
@@ -184,7 +218,7 @@ private fun UrlInputField(
         )
         Spacer(Modifier.height(5.dp))
         Text(
-            if (focused) "按确认键打开电视输入法" else "遥控器选中后可编辑",
+            if (focused) "按确认键打开电视输入法；完成时自动保存" else "遥控器选中后可编辑",
             color = if (focused) XiliGreenLight else TextSecondary,
             fontSize = 11.sp,
         )
