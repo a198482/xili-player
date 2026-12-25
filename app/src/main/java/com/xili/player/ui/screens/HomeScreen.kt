@@ -1,5 +1,7 @@
 package com.xili.player.ui.screens
 
+import android.app.Activity
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +18,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
@@ -26,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,9 +67,11 @@ fun HomeScreen(
     configTick: Int,
 ) {
     val context = LocalContext.current
+    val activity = context as? Activity
     var loading by remember { mutableStateOf(true) }
     var liveGroups by remember { mutableStateOf<List<LiveGroup>>(emptyList()) }
     var nav by remember { mutableIntStateOf(NAV_VOD) }
+    var backPressedAt by remember { mutableLongStateOf(0L) }
     val history = remember { HistoryStore.load(context) }
 
     LaunchedEffect(configTick) {
@@ -77,7 +83,15 @@ fun HomeScreen(
         loading = false
     }
 
-    BackHandler { }
+    BackHandler {
+        val now = System.currentTimeMillis()
+        if (now - backPressedAt <= 2000L) {
+            activity?.finish()
+        } else {
+            backPressedAt = now
+            Toast.makeText(context, "再按一次返回键退出喜力播放器", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     if (loading) {
         LoadingBox("正在加载配置…")
@@ -101,6 +115,9 @@ fun HomeScreen(
                 }
                 NavRailItem("设置", { Icon(Icons.Default.Settings, null, tint = Color.White) }, nav == NAV_SETTINGS) {
                     state.go(Screen.Settings)
+                }
+                NavRailItem("退出", { Icon(Icons.Default.ExitToApp, null, tint = Color.White) }, false) {
+                    activity?.finish()
                 }
             }
             Text("v1.0.0", color = TextSecondary, fontSize = 12.sp)
