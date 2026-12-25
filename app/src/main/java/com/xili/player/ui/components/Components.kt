@@ -85,9 +85,9 @@ fun PosterCard(
     title: String,
     pic: String,
     remark: String,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp = 132.dp,
+    onClick: () -> Unit,
 ) {
     Column(modifier = modifier.width(width)) {
         FocusSurface(onClick = onClick, corner = 12.dp) {
@@ -143,8 +143,8 @@ fun PosterCard(
 fun TvChip(
     text: String,
     selected: Boolean,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     val bg = if (selected) XiliGreen else Color(0xFF222A26)
     val fg = if (selected) Color.White else TextPrimary
@@ -167,9 +167,9 @@ fun TvChip(
 @Composable
 fun PrimaryButton(
     text: String,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
+    onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
