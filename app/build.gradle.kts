@@ -15,17 +15,6 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        python {
-            version = "3.11"
-            pip {
-                install("requests")
-                install("beautifulsoup4")
-                install("lxml")
-                install("pyquery")
-                install("pycryptodome")
-                install("cryptography")
-            }
-        }
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
         }
@@ -44,6 +33,20 @@ android {
 
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        pip {
+            install("requests")
+            install("beautifulsoup4")
+            install("lxml")
+            install("pyquery")
+            install("pycryptodome")
+            install("cryptography")
+        }
+    }
 }
 
 dependencies {
