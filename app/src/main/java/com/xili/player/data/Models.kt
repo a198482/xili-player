@@ -103,6 +103,7 @@ object ConfigParser {
                     o.has("url") -> {
                         liveGroups.add(LiveGroup("", emptyList(), remoteUrl = o.str("url")))
                     }
+                    else -> Unit
                 }
             }
         }
