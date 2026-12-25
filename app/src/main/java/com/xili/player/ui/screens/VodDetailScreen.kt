@@ -32,13 +32,29 @@ import com.xili.player.ui.theme.TextSecondary
 fun VodDetailScreen(site: Site, vodId: String, state: AppState) {
     BackHandler { state.back() }
     var detail by remember { mutableStateOf<VodDetail?>(null) }
+    var loaded by remember { mutableStateOf(false) }
     var srcIdx by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(vodId) { detail = Repository.fetchVodDetail(site, vodId) }
-    val d = detail ?: run { LoadingBox(); return }
+    LaunchedEffect(vodId) {
+        detail = Repository.fetchVodDetail(site, vodId)
+        loaded = true
+    }
+    val d = detail
+    if (d == null) {
+        if (loaded) {
+            Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    Text("详情读取失败或接口暂不可用", color = TextSecondary, fontSize = 16.sp)
+                    Spacer(Modifier.height(16.dp))
+                    PrimaryButton("返回") { state.back() }
+                }
+            }
+        } else LoadingBox()
+        return
+    }
 
     fun play(epIdx: Int) {
-        val ep = d.sources[srcIdx].episodes[epIdx]
+        val ep = d.sources.getOrNull(srcIdx)?.episodes?.getOrNull(epIdx) ?: return
         state.go(
             Screen.Player(
                 title = "${d.name} · ${ep.title}",
@@ -75,7 +91,11 @@ fun VodDetailScreen(site: Site, vodId: String, state: AppState) {
             Spacer(Modifier.height(10.dp))
             Text(d.content, color = TextSecondary, fontSize = 14.sp, maxLines = 3)
             Spacer(Modifier.height(18.dp))
-            PrimaryButton("▶ 立即播放") { play(0) }
+            if (d.sources.isNotEmpty()) {
+                PrimaryButton("▶ 立即播放") { play(0) }
+            } else {
+                Text("暂无可播放线路", color = TextSecondary, fontSize = 15.sp)
+            }
             Spacer(Modifier.height(20.dp))
             SectionTitle("线路")
             Spacer(Modifier.height(10.dp))

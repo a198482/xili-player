@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
@@ -27,10 +28,13 @@ object Repository {
             .apply { headers.forEach { (k, v) -> header(k, v) } }
             .build()
         client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw java.io.IOException("HTTP ${resp.code}")
+            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
             return resp.body?.string() ?: ""
         }
     }
+
+    private fun isPySite(site: Site): Boolean =
+        site.api.substringBefore('?').endsWith(".py", ignoreCase = true)
 
     suspend fun loadConfig(context: Context): XiliConfig = withContext(Dispatchers.IO) {
         val url = Settings.vodConfigUrl(context).trim()
@@ -70,29 +74,42 @@ object Repository {
     }
 
     suspend fun fetchVodClass(site: Site): List<VodClass> = withContext(Dispatchers.IO) {
-        runCatching { ConfigParser.parseVodClass(httpGet(vodApi(site, "ac=list"))) }
-            .getOrDefault(emptyList())
+        runCatching {
+            val response = if (isPySite(site)) PySpider.home(site) else httpGet(vodApi(site, "ac=list"))
+            ConfigParser.parseVodClass(response)
+        }.getOrDefault(emptyList())
     }
 
     suspend fun fetchVodList(site: Site, typeId: String, page: Int): Pair<List<VodItem>, Int> =
         withContext(Dispatchers.IO) {
             runCatching {
-                ConfigParser.parseVodList(httpGet(vodApi(site, "ac=list&class=$typeId&page=$page")))
+                val response = when {
+                    isPySite(site) && typeId.isEmpty() -> PySpider.home(site)
+                    isPySite(site) -> PySpider.category(site, typeId, page)
+                    else -> httpGet(vodApi(site, "ac=list&class=$typeId&page=$page"))
+                }
+                ConfigParser.parseVodList(response)
             }.getOrDefault(emptyList<VodItem>() to 1)
         }
 
     suspend fun fetchVodDetail(site: Site, vodId: String): VodDetail? =
         withContext(Dispatchers.IO) {
             runCatching {
-                ConfigParser.parseVodDetail(httpGet(vodApi(site, "ac=videolist&ids=$vodId")))
+                val response = if (isPySite(site)) PySpider.detail(site, vodId)
+                else httpGet(vodApi(site, "ac=videolist&ids=$vodId"))
+                ConfigParser.parseVodDetail(response)
             }.getOrNull()
         }
 
     suspend fun search(site: Site, keyword: String): List<VodItem> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val wd = URLEncoder.encode(keyword, "UTF-8")
-                ConfigParser.parseVodList(httpGet(vodApi(site, "ac=list&wd=$wd"))).first
+                val response = if (isPySite(site)) PySpider.search(site, keyword)
+                else {
+                    val wd = URLEncoder.encode(keyword, "UTF-8")
+                    httpGet(vodApi(site, "ac=list&wd=$wd"))
+                }
+                ConfigParser.parseVodList(response).first
             }.getOrDefault(emptyList())
         }
 
@@ -100,10 +117,16 @@ object Repository {
         withContext(Dispatchers.IO) {
             var finalUrl = rawUrl
             var headers = emptyMap<String, String>()
-            if (site.playUrl.isNotEmpty()) {
+            if (isPySite(site)) {
+                val result = ConfigParser.parsePlayResult(PySpider.play(site, rawUrl))
+                finalUrl = result.url
+                headers = result.headers
+            } else if (site.playUrl.isNotEmpty()) {
                 runCatching {
                     val resp = httpGet(site.playUrl + URLEncoder.encode(rawUrl, "UTF-8"))
-                    finalUrl = ConfigParser.parsePlayResult(resp).ifEmpty { rawUrl }
+                    val result = ConfigParser.parsePlayResult(resp)
+                    if (result.url.isNotEmpty()) finalUrl = result.url
+                    headers = result.headers
                 }
             }
             val idx = finalUrl.indexOf('|')
@@ -114,6 +137,7 @@ object Repository {
                 }
                 finalUrl = finalUrl.substring(0, idx)
             }
+            if (finalUrl.isBlank()) throw IOException("接口未返回有效播放地址")
             finalUrl to headers
         }
 

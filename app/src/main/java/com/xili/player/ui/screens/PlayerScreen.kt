@@ -42,16 +42,20 @@ fun PlayerScreen(
 ) {
     val context = LocalContext.current
     var resolvedUrl by remember { mutableStateOf<String?>(null) }
+    var resolvedHeaders by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var failed by remember { mutableStateOf(false) }
 
     LaunchedEffect(rawUrl) {
         runCatching {
-            resolvedUrl = if (site != null) Repository.resolvePlayUrl(site, rawUrl).first else rawUrl
+            val result = if (site != null) Repository.resolvePlayUrl(site, rawUrl)
+            else rawUrl to emptyMap<String, String>()
+            resolvedHeaders = result.second
+            resolvedUrl = result.first
         }.onFailure { failed = true }
     }
 
     if (failed) {
-        EmptyHint("播放地址解析失败")
+        EmptyHint("播放地址解析失败，请更换线路或稍后重试")
         BackHandler { onBack() }
         return
     }
@@ -64,7 +68,12 @@ fun PlayerScreen(
 
     LaunchedEffect(resolvedUrl) {
         val u = resolvedUrl ?: return@LaunchedEffect
+        if (u.isBlank()) {
+            failed = true
+            return@LaunchedEffect
+        }
         val ds = DefaultHttpDataSource.Factory()
+        if (resolvedHeaders.isNotEmpty()) ds.setDefaultRequestProperties(resolvedHeaders)
         player.setMediaSource(DefaultMediaSourceFactory(ds).createMediaSource(MediaItem.fromUri(u)))
         player.prepare()
         if (resumeMs > 0) player.seekTo(resumeMs)

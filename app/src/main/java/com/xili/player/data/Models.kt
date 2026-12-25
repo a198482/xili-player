@@ -26,6 +26,8 @@ data class VodSource(val name: String, val episodes: List<Episode>)
 
 data class Episode(val title: String, val url: String)
 
+data class PlayResult(val url: String, val headers: Map<String, String> = emptyMap())
+
 data class VodDetail(
     val vodId: String,
     val name: String,
@@ -65,35 +67,42 @@ object ConfigParser {
         val root = JsonParser.parseString(json).asJsonObject
         val sites = mutableListOf<Site>()
         root.getAsJsonArray("sites")?.forEach { el ->
-            val o = el.asJsonObject
-            sites.add(
-                Site(
-                    key = o.str("key"),
-                    name = o.str("name"),
-                    api = o.str("api"),
-                    type = o.int("type", 0),
-                    searchable = o.int("searchable", 1) == 1,
-                    ext = o.str("ext"),
-                    playUrl = o.str("playUrl"),
-                )
-            )
+            runCatching {
+                val o = el.asJsonObject
+                val api = o.str("api")
+                if (api.isNotBlank()) {
+                    sites.add(
+                        Site(
+                            key = o.str("key").ifEmpty { o.str("name") },
+                            name = o.str("name", "未命名源"),
+                            api = api,
+                            type = o.int("type", 0),
+                            searchable = o.int("searchable", 1) == 1,
+                            ext = o.str("ext"),
+                            playUrl = o.str("playUrl"),
+                        )
+                    )
+                }
+            }
         }
         val liveGroups = mutableListOf<LiveGroup>()
         root.getAsJsonArray("lives")?.forEach { el ->
-            val o = el.asJsonObject
-            when {
-                o.has("channels") -> {
-                    val channels = mutableListOf<LiveChannel>()
-                    o.getAsJsonArray("channels")?.forEach { c ->
-                        val co = c.asJsonObject
-                        val urls = mutableListOf<String>()
-                        co.getAsJsonArray("urls")?.forEach { u -> urls.add(u.asString) }
-                        channels.add(LiveChannel(co.str("name"), urls, group = o.str("group")))
+            runCatching {
+                val o = el.asJsonObject
+                when {
+                    o.has("channels") -> {
+                        val channels = mutableListOf<LiveChannel>()
+                        o.getAsJsonArray("channels")?.forEach { c ->
+                            val co = c.asJsonObject
+                            val urls = mutableListOf<String>()
+                            co.getAsJsonArray("urls")?.forEach { u -> urls.add(u.asString) }
+                            channels.add(LiveChannel(co.str("name"), urls, group = o.str("group")))
+                        }
+                        liveGroups.add(LiveGroup(o.str("group", "直播"), channels))
                     }
-                    liveGroups.add(LiveGroup(o.str("group", "直播"), channels))
-                }
-                o.has("url") -> {
-                    liveGroups.add(LiveGroup("", emptyList(), remoteUrl = o.str("url")))
+                    o.has("url") -> {
+                        liveGroups.add(LiveGroup("", emptyList(), remoteUrl = o.str("url")))
+                    }
                 }
             }
         }
@@ -105,9 +114,11 @@ object ConfigParser {
         runCatching {
             val arr = JsonParser.parseString(json).asJsonObject.getAsJsonArray("class") ?: return list
             arr.forEach { el ->
-                val o = el.asJsonObject
-                val id = o.str("type_id")
-                if (id.isNotEmpty()) list.add(VodClass(id, o.str("type_name", "未分类")))
+                runCatching {
+                    val o = el.asJsonObject
+                    val id = o.str("type_id")
+                    if (id.isNotEmpty()) list.add(VodClass(id, o.str("type_name", "未分类")))
+                }
             }
         }
         return list
@@ -118,18 +129,24 @@ object ConfigParser {
         var pages = 1
         runCatching {
             val root = JsonParser.parseString(json).asJsonObject
-            root.getAsJsonObject("page")?.let { pages = it.int("pagecount", 1).coerceAtLeast(1) }
+            pages = root.int("pagecount", 1).coerceAtLeast(1)
+            val pageElement = root.get("page")
+            if (pageElement?.isJsonObject == true) {
+                pages = pageElement.asJsonObject.int("pagecount", pages).coerceAtLeast(1)
+            }
             val arr = root.getAsJsonArray("list") ?: return items to pages
             arr.forEach { el ->
-                val o = el.asJsonObject
-                items.add(
-                    VodItem(
-                        vodId = o.str("vod_id"),
-                        name = o.str("vod_name"),
-                        pic = o.str("vod_pic"),
-                        remarks = o.str("vod_remarks"),
+                runCatching {
+                    val o = el.asJsonObject
+                    items.add(
+                        VodItem(
+                            vodId = o.str("vod_id"),
+                            name = o.str("vod_name"),
+                            pic = o.str("vod_pic"),
+                            remarks = o.str("vod_remarks"),
+                        )
                     )
-                )
+                }
             }
         }
         return items to pages
@@ -168,15 +185,35 @@ object ConfigParser {
         }.getOrNull()
     }
 
-    fun parsePlayResult(json: String): String {
+    fun parsePlayResult(json: String): PlayResult {
         return runCatching {
             val el = JsonParser.parseString(json.trim())
             if (el.isJsonObject) {
-                val url = el.asJsonObject.str("url")
-                if (url.isNotEmpty()) return url
+                val obj = el.asJsonObject
+                val urlElement = obj.get("url") ?: obj.get("playUrl")
+                val url = when {
+                    urlElement == null || urlElement.isJsonNull -> ""
+                    urlElement.isJsonArray && urlElement.asJsonArray.size() > 0 ->
+                        urlElement.asJsonArray.get(0).asString
+                    urlElement.isJsonPrimitive -> urlElement.asString
+                    else -> ""
+                }
+                val headerElement = when {
+                    obj.get("header")?.isJsonObject == true -> obj.getAsJsonObject("header")
+                    obj.get("headers")?.isJsonObject == true -> obj.getAsJsonObject("headers")
+                    else -> null
+                }
+                val headers = mutableMapOf<String, String>()
+                headerElement?.entrySet()?.forEach { (key, value) ->
+                    if (value.isJsonPrimitive) headers[key] = value.asString
+                }
+                PlayResult(url, headers)
+            } else if (el.isJsonPrimitive) {
+                PlayResult(el.asString)
+            } else {
+                PlayResult("")
             }
-            json.trim()
-        }.getOrDefault("")
+        }.getOrDefault(PlayResult(json.trim()))
     }
 
     fun parseM3U(text: String): List<LiveGroup> {
@@ -224,9 +261,16 @@ object ConfigParser {
         return groups.map { LiveGroup(it.key, it.value) }
     }
 
-    private fun JsonObject.str(key: String, def: String = ""): String =
-        if (has(key) && !get(key).isJsonNull) get(key).asString else def
+    private fun JsonObject.str(key: String, def: String = ""): String {
+        if (!has(key) || get(key).isJsonNull) return def
+        val value = get(key)
+        return runCatching {
+            if (value.isJsonPrimitive) value.asString else value.toString()
+        }.getOrDefault(def)
+    }
 
-    private fun JsonObject.int(key: String, def: Int = 0): Int =
-        if (has(key) && !get(key).isJsonNull) get(key).asInt else def
+    private fun JsonObject.int(key: String, def: Int = 0): Int {
+        if (!has(key) || get(key).isJsonNull) return def
+        return runCatching { get(key).asInt }.getOrDefault(def)
+    }
 }

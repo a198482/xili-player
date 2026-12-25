@@ -42,7 +42,7 @@ fun VodListScreen(site: Site, state: AppState) {
 
     LaunchedEffect(site) {
         classes = Repository.fetchVodClass(site)
-        if (classes.isNotEmpty()) load(classes[0].typeId, 1, false) else loading = false
+        if (classes.isNotEmpty()) load(classes[0].typeId, 1, false) else load("", 1, false)
     }
 
     Column(Modifier.fillMaxSize().padding(24.dp)) {
