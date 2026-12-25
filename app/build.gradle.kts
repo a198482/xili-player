@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("com.chaquo.python")
 }
 
 android {
@@ -13,6 +14,21 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"
+
+        python {
+            version = "3.11"
+            pip {
+                install("requests")
+                install("beautifulsoup4")
+                install("lxml")
+                install("pyquery")
+                install("pycryptodome")
+                install("cryptography")
+            }
+        }
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+        }
     }
 
     buildTypes {
