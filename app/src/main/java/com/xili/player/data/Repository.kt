@@ -47,9 +47,7 @@ object Repository {
             val result = mutableListOf<LiveGroup>()
             config.liveGroups.forEach { g ->
                 if (g.remoteUrl.isNotEmpty()) {
-                    runCatching {
-                        result.addAll(parseLiveText(g.remoteUrl, httpGet(g.remoteUrl)))
-                    }
+                    runCatching { result.addAll(parseLiveText(g.remoteUrl, httpGet(g.remoteUrl))) }
                 } else if (g.channels.isNotEmpty()) {
                     result.add(g)
                 }
@@ -93,9 +91,8 @@ object Repository {
     suspend fun search(site: Site, keyword: String): List<VodItem> =
         withContext(Dispatchers.IO) {
             runCatching {
-                ConfigParser.parseVodList(
-                    httpGet(vodApi(site, "ac=list&wd=${URLEncoder.encode(keyword, \"UTF-8\")}"))
-                ).first
+                val wd = URLEncoder.encode(keyword, "UTF-8")
+                ConfigParser.parseVodList(httpGet(vodApi(site, "ac=list&wd=$wd"))).first
             }.getOrDefault(emptyList())
         }
 
